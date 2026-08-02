@@ -46,14 +46,14 @@ pub fn WelcomeScreen(props: WelcomeScreenProps) -> Element {
                 "or",
                 button {
                     style: "width: 300px; height: 25px",
-                    onclick: move |_| props.create_room_pressed.call(()),
+                    onclick: move |_| {props.create_room_pressed.call(())},
                     disabled: global_state.player_name.is_empty(),
                     "create new room"
                 }
             }
             button {
                 style: "width: 300px; height: 25px",
-                onclick: move |_| props.websocket_screen_pressed.call(()),
+                onclick: move |_| {props.websocket_screen_pressed.call(())},
                 "evil websocket zone"
             }
         }

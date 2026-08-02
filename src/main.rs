@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use dioxus::prelude::*;
 use components::alert_dialog::*;
 
@@ -9,6 +11,7 @@ const HEADER_SVG: Asset = asset!("/assets/header.svg");
 mod server;
 
 mod networking;
+mod websockets;
 
 mod active_game;
 mod create_room_screen;
@@ -22,47 +25,34 @@ fn main() {
     dioxus::launch(App);
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Default)]
 struct GlobalState {
     player_name: Signal<String>,
+    red_name: Signal<String>,
+    blue_name: Signal<String>,
 }
 
 enum CurrentScreen {
     Welcome,
     CreateRoom,
-    ActiveGame(Signal<active_game::GameState>),
+    ActiveGame(Arc<String>),
     EvilWebSocketZone,
 }
 
 #[component]
 fn App() -> Element {
-    {
-        let player_name = use_signal(||String::new());
-        use_context_provider(|| GlobalState {
-            player_name
-        });
-    }
+    
+    use_context_provider(|| GlobalState::default());
 
     let mut current_screen = use_signal(|| CurrentScreen::Welcome);
-    let global_state = use_context::<GlobalState>();
+    let mut global_state = use_context::<GlobalState>();
     let mut popup_on = use_signal(|| false);
     let mut popup_text = use_signal(|| String::new());
     let mut loading = use_signal(||false);
 
-    let join_room_chosen = move |room_id| async move {
-        tracing::info!("clicked join room {room_id}");
-        loading.set(true);
-        let result = networking::join_room(global_state.player_name.read().clone(), room_id).await;
-        loading.set(false);
-        match result {
-            Ok(val) => {
-                current_screen.set(CurrentScreen::ActiveGame(use_signal(|| val.into_gamestate())))
-            }
-            Err(err) => {
-                popup_text.set(format!("Error joining room: {err}"));
-                popup_on.set(true);
-            }
-        }
+    let join_room_chosen = move |room_name| async move {
+        tracing::info!("clicked join room {room_name}");
+        current_screen.set(CurrentScreen::ActiveGame(Arc::new(room_name)));
     };
     let create_room_screen_pressed = move |_| {
         tracing::info!("clicked new room");
@@ -73,20 +63,11 @@ fn App() -> Element {
         current_screen.set(CurrentScreen::EvilWebSocketZone);
     };
 
-    let create_room_pressed = move |(room_name, red_name, blue_name)| async move {
+    let create_room_pressed = move |room_name| async move {
         tracing::info!("pressed create room button");
-        loading.set(true);
-        let result = networking::create_room(global_state.player_name.read().clone(), room_name, red_name, blue_name).await;
-        loading.set(false);
-        match result {
-            Ok(val) => {
-                current_screen.set(CurrentScreen::ActiveGame(use_signal(||val.into_gamestate())));()
-            }
-            Err(err) => {
-                popup_text.set(format!("Error creating room: {err}"));
-                popup_on.set(true);
-            }
-        }
+        if global_state.red_name.is_empty() {global_state.red_name.set("Red".into())}
+        if global_state.blue_name.is_empty() {global_state.blue_name.set("Blue".into())}
+        current_screen.set(CurrentScreen::ActiveGame(Arc::new(room_name)));
     };
 
     let current_screen = match &*current_screen.read() {
@@ -99,8 +80,8 @@ fn App() -> Element {
         // CurrentScreen::Loading => rsx! {
         //     div { class: "loader" }
         // },
-        CurrentScreen::ActiveGame(state) => rsx! {
-            active_game::ActiveGameScreen { game_state: *state }
+        CurrentScreen::ActiveGame(room_name) => rsx! {
+            active_game::ActiveGameScreen { room_name: room_name.clone() }
         },
         CurrentScreen::EvilWebSocketZone => websocket_zone::WebSocketZone(),
     };
