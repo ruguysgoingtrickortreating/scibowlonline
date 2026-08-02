@@ -7,6 +7,7 @@ edition = "2024"
 
 [dependencies]
 ciborium = "0.2.2"
+dashmap = "6.2.1"
 dioxus = { version = "0.7.1", features = ["fullstack"] }
 dioxus-primitives = { git = "https://github.com/DioxusLabs/components", version = "0.0.1", default-features = false }
 futures-util = "0.3.33"
